@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ledgerly</title>
+<style>
+  :root{--bg:#f6f7f5;--card:#fff;--ink:#1c2420;--mute:#6b766f;--line:#e2e6e2;--accent:#2f6b4f;--ok:#2e7d32;--warn:#b26a00;--bad:#b3261e;--w:210px}
+  @media (prefers-color-scheme:dark){:root{--bg:#141a17;--card:#1b2420;--ink:#e8efe9;--mute:#93a198;--line:#2a352f;--accent:#5fb48a;--ok:#66bb6a;--warn:#ffb74d;--bad:#ff8a80}}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+  nav{position:fixed;inset:0 auto 0 0;width:var(--w);padding:20px 12px;border-right:1px solid var(--line);background:var(--card);display:flex;flex-direction:column;gap:4px}
+  nav b{font-size:18px;padding:0 10px 14px}
+  nav a{padding:9px 10px;border-radius:8px;color:var(--mute);text-decoration:none}
+  nav a:hover{color:var(--ink)}
+  nav a.on{background:var(--bg);color:var(--accent);font-weight:600}
+  nav a:focus-visible,button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  main{margin-left:var(--w);padding:32px;max-width:900px}
+  h1{font-size:26px;margin:0 0 6px}
+  .sub{color:var(--mute);margin:0 0 24px}
+  .box{background:var(--card);border:1px dashed var(--line);border-radius:10px;padding:24px;color:var(--mute)}
+  .sec{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:20px;margin-top:20px}
+  .row{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+  button,.btn{font:inherit;padding:8px 14px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+  button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+  #toast{position:fixed;right:20px;bottom:20px;background:var(--ink);color:var(--bg);padding:8px 14px;border-radius:8px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:20}
+  #toast.show{opacity:1}
+  h2{font-size:20px;margin:0 0 14px} h3{font-size:16px;margin:18px 0 6px}
+  .bar{height:6px;background:var(--line);border-radius:3px;margin:12px 0 20px}
+  .bar i{display:block;height:100%;background:var(--accent);border-radius:3px;transition:width .2s}
+  .fld{display:grid;gap:4px;margin-bottom:14px;max-width:360px;font-size:14px;color:var(--mute)}
+  input,select,textarea{font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);width:100%}
+  textarea{resize:vertical}
+  .chk{display:flex;align-items:center;gap:8px;margin-bottom:10px;font-size:14px;cursor:pointer}
+  .chk input{width:auto;margin:0}
+  .rowg{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;align-items:end;padding-bottom:12px;margin-bottom:12px;border-bottom:1px solid var(--line)}
+  .rowg .fld{margin:0;max-width:none}
+  .sumrow{display:flex;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+  .err{color:var(--bad);padding-left:18px} .ok{color:var(--ok)} button:disabled{opacity:.5;cursor:not-allowed}
+  .tbl{overflow-x:auto} table{border-collapse:collapse;width:100%;font-size:15px}
+  th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+  td.wrap{white-space:normal;min-width:180px}
+  td.num,th.num{text-align:right} tfoot td{font-weight:600} td input,td select{padding:5px 8px;min-width:90px}
+  .lnk{border:0;background:none;padding:0;font-weight:600;color:var(--ink)}
+  .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:20px}
+  .kpi{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;display:grid;gap:2px}
+  .kpi small{color:var(--mute);font-size:12px} .kpi b{font-size:18px}
+  .chips{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin-bottom:20px}
+  .chip{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;color:var(--ink);text-decoration:none;display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:14px}
+  .chip small{color:var(--mute);font-size:12px}
+  .dot{width:8px;height:8px;border-radius:50%;display:inline-block;flex:0 0 auto}
+  .dot.g{background:var(--ok)} .dot.a{background:var(--warn)} .dot.r{background:var(--bad)}
+  .chart{width:100%;max-width:560px;height:auto;display:block}
+  .b-inc{fill:var(--accent)} .b-exp{fill:var(--warn)} .ax{fill:var(--mute);font-size:12px} .axl{stroke:var(--line)}
+  .trk{fill:var(--bg)} .tgt{stroke:var(--ink);stroke-width:2}
+  .sw{display:inline-block;width:10px;height:10px;border-radius:2px;vertical-align:middle}
+  .sw.b-inc{background:var(--accent)} .sw.b-exp{background:var(--warn)}
+  .goal,.gcard{padding:12px 0;border-bottom:1px solid var(--line)}
+  .goal:last-child,.gcard:last-child{border-bottom:0}
+  .gh{display:flex;justify-content:space-between;gap:8px;align-items:center}
+  .trk2{height:6px;background:var(--line);border-radius:3px;margin:6px 0;overflow:hidden}
+  .trk2 i{display:block;height:100%;background:var(--accent)}
+  .nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:12px}
+  .nums div{background:var(--bg);padding:10px;border-radius:8px;display:grid;gap:2px}
+  .nums small{color:var(--mute);font-size:12px}
+  .calc{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:10px;font-size:14px}
+  .calc .fld{margin:0;max-width:180px}
+  .note{background:var(--bg);padding:10px 14px;border-radius:8px;border-left:3px solid var(--accent);font-size:14px}
+  .note.warn{border-left-color:var(--warn)}
+  @media (max-width:700px){
+    nav{inset:auto 0 0 0;width:auto;flex-direction:row;justify-content:space-around;padding:6px;border-right:0;border-top:1px solid var(--line);z-index:5}
+    nav b{display:none} nav a{padding:8px 6px;font-size:13px;text-align:center}
+    main{margin:0;padding:20px 16px 90px}
+  }
+</style>
+</head>
+<body>
+<nav id="nav"></nav>
+<main id="view"></main>
+<div id="toast" role="status"></div>
+<!-- keep finance-engine.js in the same folder, unchanged -->
+<script src="finance-engine.js"></script>
+<script src="onboarding.js"></script>
+<script src="ledger.js"></script>
+<script src="overview.js"></script>
+<script src="goals.js"></script>
+<script src="settings.js"></script>
+<script src="sync.js"></script>
+<script src="advisor.js"></script>
+<script>
+/* ---------- state: one JSON object, persisted to localStorage ---------- */
+const KEY = 'ledgerly_state_v1';
+const sampleState = () => ({
+  mode: 'guest', onboarded: false,
+  profile: { name: '', currency: 'INR', net_income: 80000, income_type: 'fixed', rent: 20000, fixed_bills: [], risk: 'med', dependents: 0 },
+  balances: { cash: 20000, savings: 150000, investments: [{ name: 'Index fund', type: 'equity', value: 100000 }] },
+  debts: [],
+  rules: { ...FinanceEngine.DEFAULT_RULES, returns: { ...FinanceEngine.DEFAULT_RULES.returns } },
+  ledger: [
+    { id: 'l1', date: '2026-11-01', type: 'income', category: 'Salary', bucket: 'saving', amount: 80000, note: '' },
+    { id: 'l2', date: '2026-11-02', type: 'expense', category: 'Rent', bucket: 'need', amount: 20000, note: '' },
+    { id: 'l3', date: '2026-11-10', type: 'expense', category: 'Groceries', bucket: 'need', amount: 8000, note: '' },
+  ],
+  goals: [{ id: 'g1', name: 'Emergency top-up', kind: 'need', horizon: 'short', target: 100000, saved: 20000, due: '2027-06-30', priority: 1 }],
+  ai: { enabled: false, rag: false, provider: 'gemini', daily_cap: 5, cache: {} },
+  notes: '',
+});
+
+const store = (() => {
+  let s;
+  try { s = JSON.parse(localStorage.getItem(KEY)); } catch (e) { s = null; }
+  s = s || sampleState();
+  const save = (mark = true) => {
+    try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) { toast('Storage unavailable: use Export to keep data'); }
+    if (mark && window.Sync?.markDirty) window.Sync.markDirty();
+  };
+  return {
+    get: () => s,
+    set(fn) { fn(s); save(true); render(); },
+    replace(next) { s = next; save(false); render(); },
+    reset() { s = sampleState(); save(true); render(); },
+    exportJSON() {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([JSON.stringify(s, null, 2)], { type: 'application/json' }));
+      a.download = 'ledgerly-data.json'; a.click(); URL.revokeObjectURL(a.href);
+    },
+  };
+})();
+
+function toast(msg) {
+  const t = document.getElementById('toast'); t.textContent = msg; t.classList.add('show');
+  clearTimeout(toast.id); toast.id = setTimeout(() => t.classList.remove('show'), 2200);
+}
+
+/* shared helpers used by every page */
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&', '<': '<', '>': '>', '"': '"' }[c]));
+const inr = (n) => '₹' + Math.round(+n || 0).toLocaleString('en-IN');
+
+/* ---------- pages ---------- */
+const pages = {
+  start:    { label: 'Start',    view: () => Wizard.view() },
+  overview: { label: 'Overview', view: () => Overview.view() },
+  ledger:   { label: 'Ledger',   view: () => Ledger.view() },
+  goals:    { label: 'Goals',    view: () => Goals.view() },
+  settings: { label: 'Settings', view: () => Settings.view() },
+};
+
+/* ---------- router ---------- */
+const route = () => { const k = location.hash.replace('#/', ''); return pages[k] ? k : (store.get().onboarded ? 'overview' : 'start'); };
+
+function render() {
+  const cur = route();
+  document.getElementById('nav').innerHTML = '<b>Ledgerly</b>' +
+    Object.entries(pages).map(([k, p]) => `<a href="#/${k}" class="${k === cur ? 'on' : ''}" ${k === cur ? 'aria-current="page"' : ''}>${p.label}</a>`).join('');
+  document.getElementById('view').innerHTML = pages[cur].view();
+  document.title = pages[cur].label + ' · Ledgerly';
+}
+window.addEventListener('hashchange', render);
+
+/* ---------- settings actions (event delegation) ---------- */
+document.addEventListener('click', (e) => {
+  const act = e.target.dataset && e.target.dataset.act;
+  if (act === 'export') store.exportJSON();
+  if (act === 'import') document.getElementById('file').click();
+  if (act === 'reset' && confirm('Replace all data with sample data?')) { store.reset(); toast('Reset done'); }
+});
+document.addEventListener('change', (e) => {
+  if (e.target.id !== 'file' || !e.target.files[0]) return;
+  const rd = new FileReader();
+  rd.onload = () => {
+    try {
+      const d = JSON.parse(rd.result);
+      if (!d.profile || !d.rules || !Array.isArray(d.ledger) || !Array.isArray(d.goals)) throw 0;
+      store.replace(d); toast('Imported');
+    } catch (err) { toast('Invalid file: expected a Ledgerly export'); }
+  };
+  rd.readAsText(e.target.files[0]);
+});
+
+if (window.Sync?.init) window.Sync.init();
+render();
+</script>
+</body>
+</html>
