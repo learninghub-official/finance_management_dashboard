@@ -13,13 +13,25 @@ const Settings = (() => {
   const today = () => new Date().toLocaleDateString('en-CA');
   const getKey = () => { try { return localStorage.getItem(KEYK) || ''; } catch (e) { return ''; } };
   const setKey = (v) => { try { v ? localStorage.setItem(KEYK, v) : localStorage.removeItem(KEYK); } catch (e) { toast('Could not store the key in this browser'); } };
-  const lst = (si) => { const l = ST[si].list; return (l.obj ? D[l.obj] : D)[l.key]; };
+  const lst = (si) => {
+    const l = ST[si].list;
+    const owner = l.obj ? D[l.obj] : D;
+    if (!Array.isArray(owner[l.key])) owner[l.key] = [];
+    return owner[l.key];
+  };
 
   function fresh() {
     const s = store.get(); SRC = s;
-    D = { profile: c(s.profile), balances: c(s.balances), debts: c(s.debts), notes: s.notes || '',
-      rules: { ...E.DEFAULT_RULES, ...c(s.rules), returns: { ...E.DEFAULT_RULES.returns, ...c(s.rules.returns || {}) } },
-      ai: { enabled: false, rag: false, provider: 'gemini', daily_cap: 5, ...c(s.ai || {}) } };
+    D = {
+      profile: { net_income: 0, income_type: 'fixed', rent: 0, fixed_bills: [], risk: 'med', ...(s.profile || {}) },
+      balances: { cash: 0, savings: 0, investments: [], ...(s.balances || {}) },
+      debts: Array.isArray(s.debts) ? c(s.debts) : [],
+      notes: s.notes || '',
+      rules: { ...E.DEFAULT_RULES, ...(s.rules || {}), returns: { ...E.DEFAULT_RULES.returns, ...((s.rules || {}).returns || {}) } },
+      ai: { enabled: false, rag: false, provider: 'gemini', daily_cap: 5, ...(s.ai || {}) }
+    };
+    if (!Array.isArray(D.profile.fixed_bills)) D.profile.fixed_bills = [];
+    if (!Array.isArray(D.balances.investments)) D.balances.investments = [];
   }
   window.addEventListener('hashchange', () => { D = null; });
 
