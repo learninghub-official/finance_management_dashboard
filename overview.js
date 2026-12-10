@@ -1,4 +1,3 @@
-
 /* overview.js : KPIs, rule health, charts, goals, purchase simulator. All math via FinanceEngine. Needs: store, esc, inr. */
 const Overview = (() => {
   const E = FinanceEngine, MN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -6,104 +5,91 @@ const Overview = (() => {
   const pct = (x) => Math.round(x * 100) + '%';
   const SIM = { price: '', months: 4, kind: 'want' };
   const LBL = { g: 'Good', a: 'Watch', r: 'Act' };
-  const lvl = (v, good, ok) => (v <= good ? 'g' : v <= ok ? 'a' : 'r');
+  const lvl = (v, good, ok) => (v <= good ? 'g' : v <= ok ? 'a' : 'r'); // lower is better
   const dot = (l) => `<span class="dot ${l}"></span>${LBL[l]}`;
 
+  /* Monthly figures come from the latest ledger month; with no ledger they are estimated from the profile. */
   function stats() {
     const s = store.get(), p = s.profile, b = s.balances, L = s.ledger;
     const bills = sum(p.fixed_bills, 'amount'), essProfile = (+p.rent || 0) + bills;
-    const by = (k) => {
-      const o = { income: 0, expense: 0, need: 0, want: 0 };
-      L.filter((r) => r.date.startsWith(k)).forEach((r) => {
-        if (r.type === 'income') o.income += r.amount;
-        if (r.type === 'expense') {
-          o.expense += r.amount;
-          if (r.bucket === 'need') o.need += r.amount;
-          if (r.bucket === 'want') o.want += r.amount;
-        }
-      });
-      return o;
-    };
+    const by = (k) => { const o = { income: 0, expense: 0, need: 0, want: 0 };
+      L.filter((r) => r.date.startsWith(k)).forEach((r) => { if (r.type === 'income') o.income += r.amount; if (r.type === 'expense') { o.expense += r.amount; if (r.bucket === 'need') o.need += r.amount; if (r.bucket === 'want') o.want += r.amount; } });
+      return o; };
     const keys = [...new Set(L.map((r) => r.date.slice(0, 7)))].sort(), last = keys[keys.length - 1], has = !!last;
     const m = has ? by(last) : { income: 0, expense: essProfile, need: essProfile, want: 0 };
-    let y = has ? +last.slice(0, 4) : 0, mo = has ? +last.slice(5) : 0;
-    const series = [];
-    for (let i = 0; has && i < 6; i++) {
-      series.unshift({ ...by(`${y}-${String(mo).padStart(2, '0')}`), label: MN[mo - 1] });
-      if (--mo === 0) { mo = 12; y--; }
-    }
+    let y = has ? +last.slice(0, 4) : 0, mo = has ? +last.slice(5) : 0; const series = [];
+    for (let i = 0; has && i < 6; i++) { series.unshift({ ...by(`${y}-${String(mo).padStart(2, '0')}`), label: MN[mo - 1] }); if (--mo === 0) { mo = 12; y--; } }
     const recent = series.slice(-3).filter((x) => x.expense > 0);
     const income = m.income > 0 ? m.income : +p.net_income || 0;
-    return {
-      has, last, series, income, expense: m.expense, need: m.need, want: m.want,
-      essentials: m.need > 0 ? m.need : essProfile,
+    return { has, last, series, income, expense: m.expense, need: m.need, want: m.want, essentials: m.need > 0 ? m.need : essProfile,
       liquid: (+b.cash || 0) + (+b.savings || 0),
       // Goal.saved is a virtual allocation, not a separate asset; adding it here double-counts money.
       netWorth: (+b.cash || 0) + (+b.savings || 0) + sum(b.investments, 'value') - sum(s.debts, 'outstanding'),
-      emiTotal: sum(s.debts, 'emi'),
-      avgExp: recent.length ? sum(recent, 'expense') / recent.length : m.expense
-    };
+      emiTotal: sum(s.debts, 'emi'), avgExp: recent.length ? sum(recent, 'expense') / recent.length : m.expense };
   }
 
+  /* ---------- charts (inline SVG) ---------- */
   function cashChart(ser) {
-    const W = 560, H = 190, base = H - 24, gw = W / ser.length;
-    const mx = Math.max(1, ...ser.flatMap((x) => [x.income, x.expense]));
-    const h = (v) => ((base - 8) * v) / mx;
-    return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Income and expenses, last ${ser.length} months">` +
-      ser.map((x, i) => {
-        const c = i * gw + gw / 2;
-        return `<rect class="b-inc" x="${c - 20}" y="${base - h(x.income)}" width="18" height="${h(x.income)}" rx="2"><title>${x.label} income ${inr(x.income)}</title></rect>
+    const W = 560, H = 190, base = H - 24, gw = W / ser.length, mx = Math.max(1, ...ser.flatMap((x) => [x.income, x.expense])), h = (v) => ((base - 8) * v) / mx;
+    return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Income and expenses, last ${ser.length} months">` + ser.map((x, i) => { const c = i * gw + gw / 2;
+      return `<rect class="b-inc" x="${c - 20}" y="${base - h(x.income)}" width="18" height="${h(x.income)}" rx="2"><title>${x.label} income ${inr(x.income)}</title></rect>
         <rect class="b-exp" x="${c + 2}" y="${base - h(x.expense)}" width="18" height="${h(x.expense)}" rx="2"><title>${x.label} expenses ${inr(x.expense)}</title></rect>
-        <text class="ax" x="${c}" y="${H - 6}" text-anchor="middle">${x.label}</text>`;
-      }).join('') + `<line class="axl" x1="0" x2="${W}" y1="${base}" y2="${base}"/></svg>`;
+        <text class="ax" x="${c}" y="${H - 6}" text-anchor="middle">${x.label}</text>`; }).join('') + `<line class="axl" x1="0" x2="${W}" y1="${base}" y2="${base}"/></svg>`;
+  }
+  /* Net-worth composition: asset mix is shown as a donut; debts are disclosed separately. */
+  function netWorthHTML() {
+    const s = store.get(), b = s.balances || {};
+    const investments = sum(b.investments || [], 'value');
+    const parts = [
+      { name: 'Cash', value: Math.max(0, +b.cash || 0), color: '#62B6A5' },
+      { name: 'Savings', value: Math.max(0, +b.savings || 0), color: '#6C8FE5' },
+      { name: 'Investments', value: Math.max(0, investments), color: '#D6A65D' }
+    ];
+    const assets = parts.reduce((t, x) => t + x.value, 0);
+    const liabilities = sum(s.debts || [], 'outstanding');
+    const net = assets - liabilities;
+    if (assets <= 0) return `<p class="sub">Add your cash, savings and investment balances in Start or Settings to see how your assets are distributed. Any debts will be shown separately.</p><div class="nums"><div><small>Total assets</small><b>${inr(assets)}</b></div><div><small>Outstanding debts</small><b>${inr(liabilities)}</b></div><div><small>Net worth</small><b>${inr(net)}</b></div></div>`;
+    const radius = 76, circumference = 2 * Math.PI * radius;
+    let offset = 0;
+    const circles = parts.filter(x => x.value > 0).map(x => {
+      const length = circumference * x.value / assets;
+      const circle = `<circle cx="110" cy="110" r="${radius}" fill="none" stroke="${x.color}" stroke-width="24" stroke-dasharray="${length} ${circumference - length}" stroke-dashoffset="${-offset}" transform="rotate(-90 110 110)"><title>${x.name}: ${inr(x.value)} (${pct(x.value / assets)})</title></circle>`;
+      offset += length;
+      return circle;
+    }).join('');
+    const legend = parts.filter(x => x.value > 0).map(x => `<div class="nw-item"><span class="nw-swatch" style="background:${x.color}"></span><span><b>${x.name}</b><small>${pct(x.value / assets)} of assets</small></span><b>${inr(x.value)}</b></div>`).join('');
+    return `<div class="networth-layout"><svg class="networth-donut" viewBox="0 0 220 220" role="img" aria-label="Asset distribution donut chart">${circles}<text x="110" y="103" text-anchor="middle" fill="currentColor" font-size="12">Net worth</text><text x="110" y="125" text-anchor="middle" fill="currentColor" font-size="17" font-weight="700">${inr(net)}</text></svg><div class="nw-legend">${legend}<div class="sumrow"><span>Total assets</span><b>${inr(assets)}</b></div><div class="sumrow"><span>Outstanding debts</span><b>${inr(liabilities)}</b></div><div class="sumrow"><span>Net worth</span><b class="nw-total">${inr(net)}</b></div><small class="sub">The chart shows the composition of assets. Debts are deducted separately to calculate net worth.</small></div></div>`;
   }
 
   function allocChart(a, t) {
     const x0 = 80, tw = 330;
     return `<svg class="chart" viewBox="0 0 560 110" role="img" aria-label="Spending split compared with target">` +
-      [['Needs', a.needs, t.needs], ['Wants', a.wants, t.wants], ['Savings', a.savings, t.savings]].map(([l, v, g], i) => {
-        const y = 10 + i * 32;
+      [['Needs', a.needs, t.needs], ['Wants', a.wants, t.wants], ['Savings', a.savings, t.savings]].map(([l, v, g], i) => { const y = 10 + i * 32;
         return `<text class="ax" x="0" y="${y + 12}">${l}</text><rect class="trk" x="${x0}" y="${y}" width="${tw}" height="16" rx="3"/>
           <rect class="b-inc" x="${x0}" y="${y}" width="${Math.min(1, v) * tw}" height="16" rx="3"/><line class="tgt" x1="${x0 + g * tw}" x2="${x0 + g * tw}" y1="${y - 4}" y2="${y + 20}"/>
-          <text class="ax" x="${x0 + tw + 10}" y="${y + 12}">${pct(v)} (target ${pct(g)})</text>`;
-      }).join('') + '</svg>';
+          <text class="ax" x="${x0 + tw + 10}" y="${y + 12}">${pct(v)} (target ${pct(g)})</text>`; }).join('') + '</svg>';
   }
 
+  /* ---------- sections ---------- */
   function goalsHTML(surplus) {
-    const gs = [...store.get().goals].sort((a, b) => a.priority - b.priority), now = new Date();
-    let run = 0;
+    const gs = [...store.get().goals].sort((a, b) => a.priority - b.priority), now = new Date(); let run = 0;
     if (!gs.length) return '<p class="sub">No goals yet. Add one on the Goals page.</p>';
     return gs.map((g) => {
       const done = g.saved >= g.target, req = E.sinkingMonthly(g.target, g.saved, E.monthsUntil(g.due));
-      if (!done) run += req;
-      const late = !done && new Date(g.due) < now;
-      const l = done || (!late && run <= surplus) ? 'g' : 'r';
-      const txt = done ? 'Done' : late ? 'Overdue' : l === 'g' ? 'On track' : 'Behind';
+      if (!done) run += req; // goals are funded in priority order from the monthly surplus
+      const late = !done && new Date(g.due) < now, l = done || (!late && run <= surplus) ? 'g' : 'r', txt = done ? 'Done' : late ? 'Overdue' : l === 'g' ? 'On track' : 'Behind';
       return `<div class="goal"><div class="gh"><b>${esc(g.name)}</b><span><span class="dot ${l}"></span>${txt}</span></div>
         <div class="trk2"><i style="width:${Math.min(100, (g.saved / g.target) * 100) || 0}%"></i></div>
         <small>${inr(g.saved)} of ${inr(g.target)} by ${esc(g.due)}${done ? '' : `. Needs ${inr(req)} per month`}</small></div>`;
     }).join('');
   }
-
-  const VERDICT = {
-    BUILD_EFUND_FIRST: 'Build the emergency fund first',
-    MAIN_GOAL_FIRST: 'Your main goal comes first',
-    PAY_CASH: 'Pay with cash',
-    SINKING_FUND: 'Save up for it',
-    INVEST_FOR_IT: 'Invest toward it',
-    EMI: 'EMI is acceptable',
-    DEFER: 'Defer it'
-  };
-
+  const VERDICT = { BUILD_EFUND_FIRST: 'Build the emergency fund first', MAIN_GOAL_FIRST: 'Your main goal comes first', PAY_CASH: 'Pay with cash', SINKING_FUND: 'Save up for it',
+    INVEST_FOR_IT: 'Invest toward it', EMI: 'EMI is acceptable', DEFER: 'Defer it' };
   function simOut() {
     const price = +SIM.price, months = Math.max(1, +SIM.months || 1), s = store.get(), st = stats();
     if (!(price > 0)) return '<p class="sub">Enter a price to see a verdict.</p>';
     if (!(st.essentials > 0)) return '<p class="sub">Add rent and bills (Start page) or ledger entries first.</p>';
-    const r = E.evaluatePurchase({
-      income: st.income, expenses: st.expense, essentials: st.essentials,
-      liquid: st.liquid, emiTotal: st.emiTotal, goals: s.goals, rules: s.rules
-    }, { name: 'Item', price, kind: SIM.kind, months });
-    const c = r.calc;
+    const r = E.evaluatePurchase({ income: st.income, expenses: st.expense, essentials: st.essentials, liquid: st.liquid, emiTotal: st.emiTotal, goals: s.goals, rules: s.rules }, { name: 'Item', price, kind: SIM.kind, months }), c = r.calc;
     const n = (l, v) => `<div><small>${l}</small><b>${v}</b></div>`;
     return `<p><span class="dot ${r.light[0]}"></span><b>${VERDICT[r.verdict]}</b>. ${esc(r.why)}</p><div class="nums">
       ${n('Save per month to hit the date', inr(c.sinking_monthly))}${n('Free surplus after main goal', inr(c.free_surplus))}${n('EMI per month', inr(c.emi))}
@@ -113,10 +99,8 @@ const Overview = (() => {
   function view() {
     const s = store.get(), r = s.rules, p = s.profile, st = stats(), surplus = st.income - st.expense;
     const split = E.split({ need: st.need, want: st.want, saving: Math.max(0, st.income - st.need - st.want) }, st.income, r), a = split.actual;
-    const ef = E.efundMonths(st.liquid, st.essentials), runway = E.efundMonths(st.liquid, st.avgExp);
-    const rr = E.rentRatio(p.rent, p.net_income), er = E.emiRatio(st.emiTotal, p.net_income);
-    const bad = Object.values(split.flags).filter(Boolean).length;
-    const k = (l, v, sub) => `<div class="kpi"><small>${l}</small><b>${v}</b><small>${sub}</small></div>`;
+    const ef = E.efundMonths(st.liquid, st.essentials), runway = E.efundMonths(st.liquid, st.avgExp), rr = E.rentRatio(p.rent, p.net_income), er = E.emiRatio(st.emiTotal, p.net_income);
+    const bad = Object.values(split.flags).filter(Boolean).length, k = (l, v, sub) => `<div class="kpi"><small>${l}</small><b>${v}</b><small>${sub}</small></div>`;
     const chip = (l, v, lim, light) => `<a class="chip" href="#/settings" title="Edit this threshold in Settings">${dot(light)} <b>${l}</b> ${v} <small>${lim}</small></a>`;
     return `<h1>Overview</h1><p class="sub">${st.has ? `Monthly figures are from ${MN[+st.last.slice(5) - 1]} ${st.last.slice(0, 4)}.` : 'No ledger entries yet, so monthly figures are estimated from your profile.'}
       ${s.onboarded ? '' : ' Showing sample data: <a href="#/start">finish setup</a> to use your own.'}</p>
@@ -127,6 +111,7 @@ const Overview = (() => {
         ${chip('EMIs', er ? pct(er) : 'none', `limit ${pct(r.emi_max)}`, lvl(er, r.emi_max * 0.85, r.emi_max))}
         ${chip('50/30/20 split', `${pct(a.needs)} / ${pct(a.wants)} / ${pct(a.savings)}`, `target ${pct(r.needs)} / ${pct(r.wants)} / ${pct(r.savings)}`, bad === 0 ? 'g' : bad === 1 ? 'a' : 'r')}
         ${chip('Emergency fund', ef.toFixed(1) + ' months', `target ${r.efund_months}`, ef >= r.efund_months ? 'g' : ef >= r.efund_months / 2 ? 'a' : 'r')}</div>
+      <div class="sec"><h2>Net worth distribution</h2><p class="sub">See how your current assets are split across cash, savings and investments.</p>${netWorthHTML()}</div>
       <div class="sec"><h2>Income and expenses</h2>${st.series.length ? cashChart(st.series) + '<p><small><span class="sw b-inc"></span> Income <span class="sw b-exp"></span> Expenses</small></p>' : '<p class="sub">Add ledger entries to see the last 6 months.</p>'}</div>
       <div class="sec"><h2>Spending split</h2>${allocChart(a, r)}</div>
       <div class="sec"><h2>Goals</h2>${goalsHTML(surplus)}</div>
@@ -135,7 +120,6 @@ const Overview = (() => {
         <label class="fld">Type<select data-sim="kind"><option ${SIM.kind === 'want' ? 'selected' : ''}>want</option><option ${SIM.kind === 'need' ? 'selected' : ''}>need</option></select></label></div>
         <div id="simout" aria-live="polite">${simOut()}</div></div>`;
   }
-
   function evalItem(item) {
     const s = store.get(), st = stats();
     return E.evaluatePurchase({
@@ -151,6 +135,5 @@ const Overview = (() => {
     const out = document.getElementById('simout');
     if (out) out.innerHTML = simOut();
   });
-
   return { view, stats, evalItem, VERDICT };
 })();

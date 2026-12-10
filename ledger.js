@@ -46,17 +46,17 @@ const Ledger = (() => {
     const v = { date: today(), type: 'expense', category: '', bucket: 'need', amount: '' };
     const lab = (t, h) => `<label class="fld">${t}${h}</label>`;
     return `<h1>Ledger</h1><p class="sub">Income, expenses and investments. Edits save automatically.</p>
-      <div class="rowg" id="lq">${lab('Date', field('date', v, 'data-q'))}${lab('Type', field('type', v, 'data-q'))}${lab('Category', field('category', v, 'data-q'))}
+      <div class="ledger-add-grid" id="lq">${lab('Date', field('date', v, 'data-q'))}${lab('Type', field('type', v, 'data-q'))}${lab('Category', field('category', v, 'data-q'))}
         ${lab('Bucket', field('bucket', v, 'data-q'))}${lab('Amount', field('amount', v, 'data-q'))}<button class="primary" data-l="add">Add entry</button></div>
       <datalist id="cats">${cats().map((c) => `<option value="${esc(c)}">`).join('')}</datalist>
       <p class="err" id="lerr" role="alert"></p>
-      <div class="rowg" id="lf">
+      <div class="ledger-filter-grid" id="lf">
         ${lab('From', `<input data-f="from" type="date" value="${F.from}">`)}${lab('To', `<input data-f="to" type="date" value="${F.to}">`)}
         ${lab('Type', `<select data-f="type">${opts(TYPES, F.type, 'All')}</select>`)}${lab('Bucket', `<select data-f="bucket">${opts(BUCKETS, F.bucket, 'All')}</select>`)}
         ${lab('Category', `<select data-f="cat">${opts(cats(), F.cat, 'All')}</select>`)}${lab('Search', `<input data-f="q" type="search" value="${esc(F.q)}">`)}</div>
-      <div class="row" style="margin:0 0 12px"><button data-l="clear">Clear filters</button><button data-l="csvout">Export CSV</button><button data-l="csvin">Import CSV</button>
+      <div class="row ledger-actions" style="margin:0 0 12px"><button data-l="clear">Clear filters</button><button data-l="csvout">Export CSV</button><button data-l="csvin">Import CSV</button>
         <input id="lcsv" type="file" accept=".csv,text/csv" hidden></div>
-      <div class="tbl"><table id="lt">${tbl()}</table></div>`;
+      <div class="tbl ledger-table-wrap"><table id="lt">${tbl()}</table></div>`;
   }
 
   /* ---------- data actions ---------- */
