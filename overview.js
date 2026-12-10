@@ -36,6 +36,31 @@ const Overview = (() => {
         <rect class="b-exp" x="${c + 2}" y="${base - h(x.expense)}" width="18" height="${h(x.expense)}" rx="2"><title>${x.label} expenses ${inr(x.expense)}</title></rect>
         <text class="ax" x="${c}" y="${H - 6}" text-anchor="middle">${x.label}</text>`; }).join('') + `<line class="axl" x1="0" x2="${W}" y1="${base}" y2="${base}"/></svg>`;
   }
+  /* Net-worth composition: asset mix is shown as a donut; debts are disclosed separately. */
+  function netWorthHTML() {
+    const s = store.get(), b = s.balances || {};
+    const investments = sum(b.investments || [], 'value');
+    const parts = [
+      { name: 'Cash', value: Math.max(0, +b.cash || 0), color: '#62B6A5' },
+      { name: 'Savings', value: Math.max(0, +b.savings || 0), color: '#6C8FE5' },
+      { name: 'Investments', value: Math.max(0, investments), color: '#D6A65D' }
+    ];
+    const assets = parts.reduce((t, x) => t + x.value, 0);
+    const liabilities = sum(s.debts || [], 'outstanding');
+    const net = assets - liabilities;
+    if (assets <= 0) return `<p class="sub">Add your cash, savings and investment balances in Start or Settings to see how your assets are distributed. Any debts will be shown separately.</p><div class="nums"><div><small>Total assets</small><b>${inr(assets)}</b></div><div><small>Outstanding debts</small><b>${inr(liabilities)}</b></div><div><small>Net worth</small><b>${inr(net)}</b></div></div>`;
+    const radius = 76, circumference = 2 * Math.PI * radius;
+    let offset = 0;
+    const circles = parts.filter(x => x.value > 0).map(x => {
+      const length = circumference * x.value / assets;
+      const circle = `<circle cx="110" cy="110" r="${radius}" fill="none" stroke="${x.color}" stroke-width="24" stroke-dasharray="${length} ${circumference - length}" stroke-dashoffset="${-offset}" transform="rotate(-90 110 110)"><title>${x.name}: ${inr(x.value)} (${pct(x.value / assets)})</title></circle>`;
+      offset += length;
+      return circle;
+    }).join('');
+    const legend = parts.filter(x => x.value > 0).map(x => `<div class="nw-item"><span class="nw-swatch" style="background:${x.color}"></span><span><b>${x.name}</b><small>${pct(x.value / assets)} of assets</small></span><b>${inr(x.value)}</b></div>`).join('');
+    return `<div class="networth-layout"><svg class="networth-donut" viewBox="0 0 220 220" role="img" aria-label="Asset distribution donut chart">${circles}<text x="110" y="103" text-anchor="middle" fill="currentColor" font-size="12">Net worth</text><text x="110" y="125" text-anchor="middle" fill="currentColor" font-size="17" font-weight="700">${inr(net)}</text></svg><div class="nw-legend">${legend}<div class="sumrow"><span>Total assets</span><b>${inr(assets)}</b></div><div class="sumrow"><span>Outstanding debts</span><b>${inr(liabilities)}</b></div><div class="sumrow"><span>Net worth</span><b class="nw-total">${inr(net)}</b></div><small class="sub">The chart shows the composition of assets. Debts are deducted separately to calculate net worth.</small></div></div>`;
+  }
+
   function allocChart(a, t) {
     const x0 = 80, tw = 330;
     return `<svg class="chart" viewBox="0 0 560 110" role="img" aria-label="Spending split compared with target">` +
@@ -86,6 +111,7 @@ const Overview = (() => {
         ${chip('EMIs', er ? pct(er) : 'none', `limit ${pct(r.emi_max)}`, lvl(er, r.emi_max * 0.85, r.emi_max))}
         ${chip('50/30/20 split', `${pct(a.needs)} / ${pct(a.wants)} / ${pct(a.savings)}`, `target ${pct(r.needs)} / ${pct(r.wants)} / ${pct(r.savings)}`, bad === 0 ? 'g' : bad === 1 ? 'a' : 'r')}
         ${chip('Emergency fund', ef.toFixed(1) + ' months', `target ${r.efund_months}`, ef >= r.efund_months ? 'g' : ef >= r.efund_months / 2 ? 'a' : 'r')}</div>
+      <div class="sec"><h2>Net worth distribution</h2><p class="sub">See how your current assets are split across cash, savings and investments.</p>${netWorthHTML()}</div>
       <div class="sec"><h2>Income and expenses</h2>${st.series.length ? cashChart(st.series) + '<p><small><span class="sw b-inc"></span> Income <span class="sw b-exp"></span> Expenses</small></p>' : '<p class="sub">Add ledger entries to see the last 6 months.</p>'}</div>
       <div class="sec"><h2>Spending split</h2>${allocChart(a, r)}</div>
       <div class="sec"><h2>Goals</h2>${goalsHTML(surplus)}</div>

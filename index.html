@@ -67,6 +67,26 @@
   .calc .fld{margin:0;max-width:180px}
   .note{background:var(--bg);padding:10px 14px;border-radius:8px;border-left:3px solid var(--accent);font-size:14px}
   .note.warn{border-left-color:var(--warn)}
+  /* Ledger layout: dedicated responsive grids prevent fields from colliding. */
+  .ledger-add-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;align-items:end;padding:4px 0 18px;margin:0 0 18px;border-bottom:1px solid var(--line)}
+  .ledger-filter-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;align-items:end;padding:0 0 18px;margin:0 0 16px;border-bottom:1px solid var(--line)}
+  .ledger-add-grid .fld,.ledger-filter-grid .fld{min-width:0;max-width:none;margin:0}
+  .ledger-add-grid button{min-height:42px;white-space:nowrap}
+  .ledger-actions{margin:0 0 14px!important}
+  .ledger-table-wrap{width:100%;max-width:100%;overflow-x:auto;border:1px solid var(--line);border-radius:10px}
+  .ledger-table-wrap table{min-width:760px}
+  .ledger-table-wrap th,.ledger-table-wrap td{padding:11px 13px}
+  .ledger-table-wrap tbody tr:hover{background:var(--bg)}
+  .ledger-table-wrap tfoot td{background:var(--bg);white-space:normal}
+  .networth-layout{display:grid;grid-template-columns:minmax(220px,340px) minmax(220px,1fr);gap:24px;align-items:center}
+  .networth-donut{width:100%;max-width:320px;height:auto;display:block;margin:auto}
+  .nw-legend{display:grid;gap:12px}
+  .nw-item{display:grid;grid-template-columns:12px minmax(0,1fr) auto;gap:9px;align-items:center}
+  .nw-swatch{width:11px;height:11px;border-radius:3px}
+  .nw-item small{display:block;color:var(--mute)}
+  .nw-total{font-size:20px;font-weight:700}
+  @media(max-width:700px){.ledger-add-grid,.ledger-filter-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.ledger-add-grid button{width:100%}.networth-layout{grid-template-columns:1fr}.networth-donut{max-width:260px}}
+  @media(max-width:420px){.ledger-add-grid,.ledger-filter-grid{grid-template-columns:1fr}}
   @media (max-width:700px){
     nav{inset:auto 0 0 0;width:auto;flex-direction:row;justify-content:space-around;padding:6px;border-right:0;border-top:1px solid var(--line);z-index:5}
     nav b{display:none} nav a{padding:8px 6px;font-size:13px;text-align:center}
