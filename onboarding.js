@@ -1,3 +1,4 @@
+
 /* onboarding.js : 6-step wizard + editable summary. Needs: store, render, FinanceEngine (globals). */
 const Wizard = (() => {
   const pct = (x) => Math.round(x * 1000) / 10 + '%';
@@ -5,14 +6,12 @@ const Wizard = (() => {
   const num = (v) => v !== '' && v != null && !isNaN(v);
   const at = (d, o) => (o ? d[o] : d);
 
-  /* Field = [obj, key, label, type, options]  types: n number, p percent, t text, d date, s select
-     List col = [key, label, type, options] */
   const STEPS = [
-    { t: 'Income', f: [['profile', 'net_income', 'Net monthly income (take-home)', 'n'], ['profile', 'income_type', 'Income type', 's', ['fixed', 'variable']]] },
+    { t: 'Income', f: [['profile', 'net_income', 'Net monthly income (take-home)', 'n'], ['profile', 'income_type', 'Income type', 's', ['fixed', 'variable']] ] },
     { t: 'Rent & fixed bills', f: [['profile', 'rent', 'Monthly rent (0 if none)', 'n']],
       list: { obj: 'profile', key: 'fixed_bills', add: 'Add bill', cols: [['name', 'Bill', 't'], ['amount', 'Amount per month', 'n']] } },
     { t: 'Cash, savings & investments', f: [['balances', 'cash', 'Cash and bank balance', 'n'], ['balances', 'savings', 'Savings (FD, savings account)', 'n']],
-      list: { obj: 'balances', key: 'investments', add: 'Add investment', cols: [['name', 'Name', 't'], ['value', 'Current value', 'n'], ['type', 'Type', 's', ['equity', 'debt', 'gold', 'other']]] } },
+      list: { obj: 'balances', key: 'investments', add: 'Add investment', cols: [['name', 'Name', 't'], ['value', 'Current value', 'n'], ['type', 'Type', 's', ['equity', 'debt', 'gold', 'other']] ] } },
     { t: 'Debts & EMIs', list: { key: 'debts', add: 'Add debt', cols: [['name', 'Debt', 't'], ['outstanding', 'Outstanding', 'n'], ['emi', 'EMI per month', 'n'], ['rate', 'Interest per year %', 'p'], ['months_left', 'Months left', 'n']] } },
     { t: 'Goals', list: { key: 'goals', add: 'Add goal', min: 1, cols: [['name', 'Goal', 't'], ['target', 'Target amount', 'n'], ['saved', 'Saved so far', 'n'], ['due', 'Target date', 'd'], ['kind', 'Type', 's', ['need', 'want']], ['priority', 'Priority (1 = main goal)', 'n']] } },
     { t: 'Preferences', f: [['profile', 'risk', 'Risk preference', 's', ['low', 'med', 'high']], ['rules', 'rent_max', 'Max rent share of income %', 'p'],
@@ -21,20 +20,20 @@ const Wizard = (() => {
   ];
   const SUMMARY = STEPS.length;
 
-  let W = null; // { i: step, d: draft, err: [], ret: returning to summary }
+  let W = null;
   const draft = () => {
     const d = JSON.parse(JSON.stringify(store.get()));
-    if (!d.onboarded) { // don't present sample numbers as the user's own
+    if (!d.onboarded) {
       Object.assign(d.profile, { net_income: '', rent: '', fixed_bills: [] });
       Object.assign(d.balances, { cash: '', savings: '', investments: [] });
-      d.debts = []; d.goals = [];
+      d.debts = [];
+      d.goals = [];
     }
     return d;
   };
   const lst = (st) => at(W.d, st.list.obj)[st.list.key];
   const newRow = (st, n) => Object.fromEntries(st.list.cols.map(([k, , t, o]) => [k, t === 's' ? o[0] : k === 'priority' ? n + 1 : '']));
 
-  /* ---------- validation: every required input, tagged with its step ---------- */
   function issues(d) {
     const m = [], add = (s, t) => m.push({ s, t }), p = d.profile, b = d.balances, r = d.rules;
     if (!(p.net_income > 0)) add(0, 'Net monthly income');
@@ -51,40 +50,56 @@ const Wizard = (() => {
     return m;
   }
 
-  /* ---------- read inputs from the DOM into the draft ---------- */
-  const val = (el, t) => (t === 'p' ? (el.value === '' ? '' : +el.value / 100) : t === 'n' ? (el.value === '' ? '' : +el.value) : el.value.trim());
+  const val = (el, t) => (
+    t === 'p' ? (el.value === '' ? '' : +el.value / 100) :
+    t === 'n' ? (el.value === '' ? '' : +el.value) :
+    el.value.trim()
+  );
+
   function pull() {
     const st = STEPS[W.i];
-    document.querySelectorAll('#wz [data-f]').forEach((el) => { const [o, k, t] = el.dataset.f.split('|'); W.d[o][k] = val(el, t); });
-    if (st.list) document.querySelectorAll('#wz [data-r]').forEach((el) => { const [i, k, t] = el.dataset.r.split('|'); lst(st)[i][k] = val(el, t); });
+    document.querySelectorAll('#wz [data-f]').forEach((el) => {
+      const [o, k, t] = el.dataset.f.split('|');
+      W.d[o][k] = val(el, t);
+    });
+    if (st.list) document.querySelectorAll('#wz [data-r]').forEach((el) => {
+      const [i, k, t] = el.dataset.r.split('|');
+      lst(st)[i][k] = val(el, t);
+    });
   }
-  const prune = (st) => { // drop fully blank list rows
+
+  const prune = (st) => {
     if (!st.list) return;
     const c = st.list.cols[1][0], o = at(W.d, st.list.obj);
     o[st.list.key] = o[st.list.key].filter((r) => r.name || r[c] !== '');
   };
 
-  /* ---------- views ---------- */
   const ctl = (attr, v, t, opts) => {
     if (t === 's') return `<select ${attr}>${opts.map((o) => `<option ${o === v ? 'selected' : ''}>${o}</option>`).join('')}</select>`;
     const shown = t === 'p' && v !== '' ? +(v * 100).toFixed(2) : v;
     const kind = t === 'd' ? 'date' : t === 't' ? 'text' : 'number" min="0" step="any" inputmode="decimal';
     return `<input ${attr} type="${kind}" value="${esc(shown)}">`;
   };
+
   const stepView = () => {
     const st = STEPS[W.i];
     let h = `<p class="sub">Step ${W.i + 1} of ${SUMMARY}</p><h2 tabindex="-1">${st.t}</h2>`;
-    (st.f || []).forEach(([o, k, l, t, opts]) => { h += `<label class="fld">${l}${ctl(`data-f="${o}|${k}|${t}"`, W.d[o][k], t, opts)}</label>`; });
+    (st.f || []).forEach(([o, k, l, t, opts]) => {
+      h += `<label class="fld">${l}${ctl(`data-f="${o}|${k}|${t}"`, W.d[o][k], t, opts)}</label>`;
+    });
     if (st.list) {
       const L = lst(st);
       if (st.list.min && !L.length) L.push(newRow(st, 0));
-      L.forEach((r, i) => { h += `<div class="rowg">${st.list.cols.map(([k, l, t, o]) => `<label class="fld">${l}${ctl(`data-r="${i}|${k}|${t}"`, r[k], t, o)}</label>`).join('')}<button data-w="del" data-i="${i}">Remove</button></div>`; });
+      L.forEach((r, i) => {
+        h += `<div class="rowg">${st.list.cols.map(([k, l, t, o]) => `<label class="fld">${l}${ctl(`data-r="${i}|${k}|${t}"`, r[k], t, o)}</label>`).join('')}<button data-w="del" data-i="${i}">Remove</button></div>`;
+      });
       h += `<button data-w="add">${st.list.add}</button>`;
     }
     if (W.err.length) h += `<ul class="err" role="alert">${W.err.map((e) => `<li>${esc(e)}</li>`).join('')}</ul>`;
     return h + `<div class="row">${W.i > 0 || W.ret ? '<button data-w="back">Back</button>' : ''}<button data-w="skip">Skip</button>
       <button class="primary" data-w="next">${W.ret ? 'Save' : W.i === SUMMARY - 1 ? 'Review' : 'Next'}</button></div>`;
   };
+
   function summaryView() {
     const d = W.d, p = d.profile, b = d.balances, r = d.rules, m = issues(d);
     const bills = sum(p.fixed_bills, 'amount'), liquid = (+b.cash || 0) + (+b.savings || 0), ess = (+p.rent || 0) + bills;
@@ -101,20 +116,24 @@ const Wizard = (() => {
       ${m.length ? `<h3>Still needed</h3><ul class="err">${m.map((x) => `<li>${esc(x.t)} <button data-w="edit" data-i="${x.s}">Fix</button></li>`).join('')}</ul>` : '<p class="ok">All required details are filled.</p>'}
       <div class="row"><button data-w="back">Back</button><button class="primary" data-w="finish" ${m.length ? 'disabled' : ''}>Finish setup</button></div>`;
   }
+
   const view = () => {
     if (!W) W = { i: 0, d: draft(), err: [], ret: false };
     return `<h1>Set up your finances</h1><div class="bar" role="progressbar" aria-valuemin="1" aria-valuemax="${SUMMARY + 1}" aria-valuenow="${W.i + 1}"><i style="width:${((W.i + 1) / (SUMMARY + 1)) * 100}%"></i></div>
       <div id="wz">${W.i === SUMMARY ? summaryView() : stepView()}</div>`;
   };
 
-  /* ---------- actions ---------- */
   function finish() {
     if (issues(W.d).length) return;
-    STEPS.forEach((st) => st.list && lst(st).forEach((r) => st.list.cols.forEach(([k, , t]) => { if ((t === 'n' || t === 'p') && r[k] === '') r[k] = 0; })));
-    const d = W.d; W = null;
-    location.hash = '#/overview'; // set first so the re-render below lands on Overview
+    STEPS.forEach((st) => st.list && lst(st).forEach((r) => st.list.cols.forEach(([k, , t]) => {
+      if ((t === 'n' || t === 'p') && r[k] === '') r[k] = 0;
+    })));
+    const d = W.d;
+    W = null;
+    location.hash = '#/overview';
     store.set((s) => Object.assign(s, { profile: d.profile, balances: d.balances, debts: d.debts, rules: d.rules, goals: d.goals, ledger: [], onboarded: true }));
   }
+
   document.addEventListener('click', (e) => {
     const a = e.target.dataset && e.target.dataset.w;
     if (!a || !W) return;
@@ -133,7 +152,15 @@ const Wizard = (() => {
     } else if (a === 'finish') return finish();
     if (W.i === SUMMARY) STEPS.forEach(prune);
     render();
-    const h = document.querySelector('#wz h2'); if (h) h.focus();
+    const h = document.querySelector('#wz h2');
+    if (h) h.focus();
   });
-  return { view, issues, STEPS };
+
+  // Reset the wizard's in-memory draft when the user deletes all data.
+  function reset() {
+    W = null;
+  }
+
+  // Expose helpers used by Settings as well as the onboarding wizard.
+  return { view, issues, STEPS, ctl, val, reset };
 })();

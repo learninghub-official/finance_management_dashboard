@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -88,8 +89,8 @@
 <script src="sync.js"></script>
 <script src="advisor.js"></script>
 <script>
-/* ---------- state: one JSON object, persisted to localStorage ---------- */
 const KEY = 'ledgerly_state_v1';
+
 const sampleState = () => ({
   mode: 'guest', onboarded: false,
   profile: { name: '', currency: 'INR', net_income: 0, income_type: 'fixed', rent: 0, fixed_bills: [], risk: 'med', dependents: 0 },
@@ -106,10 +107,13 @@ const store = (() => {
   let s;
   try { s = JSON.parse(localStorage.getItem(KEY)); } catch (e) { s = null; }
   s = s || sampleState();
+
   const save = (mark = true) => {
-    try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) { toast('Storage unavailable: use Export to keep data'); }
+    try { localStorage.setItem(KEY, JSON.stringify(s)); }
+    catch (e) { toast('Storage unavailable: use Export to keep data'); }
     if (mark && window.Sync?.markDirty) window.Sync.markDirty();
   };
+
   return {
     get: () => s,
     set(fn) { fn(s); save(true); render(); },
@@ -118,48 +122,60 @@ const store = (() => {
     exportJSON() {
       const a = document.createElement('a');
       a.href = URL.createObjectURL(new Blob([JSON.stringify(s, null, 2)], { type: 'application/json' }));
-      a.download = 'ledgerly-data.json'; a.click(); URL.revokeObjectURL(a.href);
+      a.download = 'ledgerly-data.json';
+      a.click();
+      URL.revokeObjectURL(a.href);
     },
   };
 })();
 
 function toast(msg) {
-  const t = document.getElementById('toast'); t.textContent = msg; t.classList.add('show');
-  clearTimeout(toast.id); toast.id = setTimeout(() => t.classList.remove('show'), 2200);
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toast.id);
+  toast.id = setTimeout(() => t.classList.remove('show'), 2200);
 }
 
-/* shared helpers used by every page */
-const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&', '<': '<', '>': '>', '"': '"' }[c]));
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const inr = (n) => '₹' + Math.round(+n || 0).toLocaleString('en-IN');
 
-/* ---------- pages ---------- */
 const pages = {
-  start:    { label: 'Start',    view: () => Wizard.view() },
+  start:    { label: 'Start', view: () => Wizard.view() },
   overview: { label: 'Overview', view: () => Overview.view() },
-  ledger:   { label: 'Ledger',   view: () => Ledger.view() },
-  goals:    { label: 'Goals',    view: () => Goals.view() },
+  ledger:   { label: 'Ledger', view: () => Ledger.view() },
+  goals:    { label: 'Goals', view: () => Goals.view() },
   settings: { label: 'Settings', view: () => Settings.view() },
 };
 
-/* ---------- router ---------- */
-const route = () => { const k = location.hash.replace('#/', ''); return pages[k] ? k : (store.get().onboarded ? 'overview' : 'start'); };
+const route = () => {
+  const k = location.hash.replace('#/', '');
+  return pages[k] ? k : (store.get().onboarded ? 'overview' : 'start');
+};
 
 function render() {
   const cur = route();
   document.getElementById('nav').innerHTML = '<b>Ledgerly</b>' +
-    Object.entries(pages).map(([k, p]) => `<a href="#/${k}" class="${k === cur ? 'on' : ''}" ${k === cur ? 'aria-current="page"' : ''}>${p.label}</a>`).join('');
+    Object.entries(pages).map(([k, p]) =>
+      `<a href="#/${k}" class="${k === cur ? 'on' : ''}" ${k === cur ? 'aria-current="page"' : ''}>${p.label}</a>`
+    ).join('');
   document.getElementById('view').innerHTML = pages[cur].view();
   document.title = pages[cur].label + ' · Ledgerly';
 }
+
 window.addEventListener('hashchange', render);
 
-/* ---------- settings actions (event delegation) ---------- */
 document.addEventListener('click', (e) => {
   const act = e.target.dataset && e.target.dataset.act;
   if (act === 'export') store.exportJSON();
   if (act === 'import') document.getElementById('file').click();
-  if (act === 'reset' && confirm('Replace all current data with a blank Ledgerly setup? Export a backup first if needed.')) { store.reset(); location.hash = '#/start'; toast('Blank setup ready'); }
+  if (act === 'reset' && confirm('Replace all current data with a blank Ledgerly setup? Export a backup first if needed.')) {
+    store.reset();
+    location.hash = '#/start';
+    toast('Blank setup ready');
+  }
 });
+
 document.addEventListener('change', (e) => {
   if (e.target.id !== 'file' || !e.target.files[0]) return;
   const rd = new FileReader();
@@ -172,8 +188,11 @@ document.addEventListener('change', (e) => {
       d.balances.investments = Array.isArray(d.balances.investments) ? d.balances.investments : [];
       d.debts = Array.isArray(d.debts) ? d.debts : [];
       d.ai ||= { enabled: false, rag: false, provider: 'gemini', daily_cap: 5, cache: {} };
-      store.replace(d); toast('Imported');
-    } catch (err) { toast('Invalid file: expected a Ledgerly export'); }
+      store.replace(d);
+      toast('Imported');
+    } catch (err) {
+      toast('Invalid file: expected a Ledgerly export');
+    }
   };
   rd.readAsText(e.target.files[0]);
 });
