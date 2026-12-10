@@ -22,7 +22,9 @@ const Overview = (() => {
     const recent = series.slice(-3).filter((x) => x.expense > 0);
     const income = m.income > 0 ? m.income : +p.net_income || 0;
     return { has, last, series, income, expense: m.expense, need: m.need, want: m.want, essentials: m.need > 0 ? m.need : essProfile,
-      liquid: (+b.cash || 0) + (+b.savings || 0), netWorth: (+b.cash || 0) + (+b.savings || 0) + sum(b.investments, 'value') + sum(s.goals, 'saved') - sum(s.debts, 'outstanding'),
+      liquid: (+b.cash || 0) + (+b.savings || 0),
+      // Goal.saved is a virtual allocation, not a separate asset; adding it here double-counts money.
+      netWorth: (+b.cash || 0) + (+b.savings || 0) + sum(b.investments, 'value') - sum(s.debts, 'outstanding'),
       emiTotal: sum(s.debts, 'emi'), avgExp: recent.length ? sum(recent, 'expense') / recent.length : m.expense };
   }
 
@@ -92,6 +94,20 @@ const Overview = (() => {
         <label class="fld">Type<select data-sim="kind"><option ${SIM.kind === 'want' ? 'selected' : ''}>want</option><option ${SIM.kind === 'need' ? 'selected' : ''}>need</option></select></label></div>
         <div id="simout" aria-live="polite">${simOut()}</div></div>`;
   }
-  document.addEventListener('input', (e) => { const k = e.target.dataset && e.target.dataset.sim; if (!k) return; SIM[k] = e.target.value; document.getElementById('simout').innerHTML = simOut(); });
-  return { view };
+  function evalItem(item) {
+    const s = store.get(), st = stats();
+    return E.evaluatePurchase({
+      income: st.income, expenses: st.expense, essentials: st.essentials,
+      liquid: st.liquid, emiTotal: st.emiTotal, goals: s.goals, rules: s.rules
+    }, item);
+  }
+
+  document.addEventListener('input', (e) => {
+    const k = e.target.dataset && e.target.dataset.sim;
+    if (!k) return;
+    SIM[k] = e.target.value;
+    const out = document.getElementById('simout');
+    if (out) out.innerHTML = simOut();
+  });
+  return { view, stats, evalItem, VERDICT };
 })();

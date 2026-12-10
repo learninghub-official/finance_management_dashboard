@@ -92,17 +92,13 @@
 const KEY = 'ledgerly_state_v1';
 const sampleState = () => ({
   mode: 'guest', onboarded: false,
-  profile: { name: '', currency: 'INR', net_income: 80000, income_type: 'fixed', rent: 20000, fixed_bills: [], risk: 'med', dependents: 0 },
-  balances: { cash: 20000, savings: 150000, investments: [{ name: 'Index fund', type: 'equity', value: 100000 }] },
+  profile: { name: '', currency: 'INR', net_income: 0, income_type: 'fixed', rent: 0, fixed_bills: [], risk: 'med', dependents: 0 },
+  balances: { cash: 0, savings: 0, investments: [] },
   debts: [],
   rules: { ...FinanceEngine.DEFAULT_RULES, returns: { ...FinanceEngine.DEFAULT_RULES.returns } },
-  ledger: [
-    { id: 'l1', date: '2026-11-01', type: 'income', category: 'Salary', bucket: 'saving', amount: 80000, note: '' },
-    { id: 'l2', date: '2026-11-02', type: 'expense', category: 'Rent', bucket: 'need', amount: 20000, note: '' },
-    { id: 'l3', date: '2026-11-10', type: 'expense', category: 'Groceries', bucket: 'need', amount: 8000, note: '' },
-  ],
-  goals: [{ id: 'g1', name: 'Emergency top-up', kind: 'need', horizon: 'short', target: 100000, saved: 20000, due: '2027-06-30', priority: 1 }],
-  ai: { enabled: false, rag: false, provider: 'gemini', daily_cap: 5, cache: {} },
+  ledger: [],
+  goals: [],
+  ai: { enabled: false, rag: false, provider: 'gemini', daily_cap: 5, cache: {}, usage: null },
   notes: '',
 });
 
@@ -162,7 +158,7 @@ document.addEventListener('click', (e) => {
   const act = e.target.dataset && e.target.dataset.act;
   if (act === 'export') store.exportJSON();
   if (act === 'import') document.getElementById('file').click();
-  if (act === 'reset' && confirm('Replace all data with sample data?')) { store.reset(); toast('Reset done'); }
+  if (act === 'reset' && confirm('Replace all current data with a blank Ledgerly setup? Export a backup first if needed.')) { store.reset(); location.hash = '#/start'; toast('Blank setup ready'); }
 });
 document.addEventListener('change', (e) => {
   if (e.target.id !== 'file' || !e.target.files[0]) return;
@@ -170,7 +166,12 @@ document.addEventListener('change', (e) => {
   rd.onload = () => {
     try {
       const d = JSON.parse(rd.result);
-      if (!d.profile || !d.rules || !Array.isArray(d.ledger) || !Array.isArray(d.goals)) throw 0;
+      if (!d || typeof d !== 'object' || !d.profile || !d.rules || !Array.isArray(d.ledger) || !Array.isArray(d.goals)) throw 0;
+      d.balances ||= { cash: 0, savings: 0, investments: [] };
+      d.profile.fixed_bills = Array.isArray(d.profile.fixed_bills) ? d.profile.fixed_bills : [];
+      d.balances.investments = Array.isArray(d.balances.investments) ? d.balances.investments : [];
+      d.debts = Array.isArray(d.debts) ? d.debts : [];
+      d.ai ||= { enabled: false, rag: false, provider: 'gemini', daily_cap: 5, cache: {} };
       store.replace(d); toast('Imported');
     } catch (err) { toast('Invalid file: expected a Ledgerly export'); }
   };

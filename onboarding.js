@@ -135,5 +135,5 @@ const Wizard = (() => {
     render();
     const h = document.querySelector('#wz h2'); if (h) h.focus();
   });
-  return { view, issues };
+  return { view, issues, STEPS };
 })();
